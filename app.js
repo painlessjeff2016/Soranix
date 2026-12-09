@@ -6146,10 +6146,10 @@ async function showSongInfo() {
   if (!t) return showMsg('NOTHING IS PLAYING', 1500);
   // Local music file: show file path, format, bitrate, sample rate, and Show in folder
   if (svcOfRow(t) === 'lf' && typeof lfSongInfo === 'function') return lfSongInfo(t);
-  // YouTube Music / SoundCloud: what the player knows (no requests), with the song's own link
+  // Online sources: what the player knows (no requests), with the song's own link
   if (svcOfRow(t) !== 'sp') {
     const row = S.now.find(x => x.id === t.id) || QU.items.find(x => x.id === t.id) || t;
-    const svc = svcOfRow(t) === 'yt' ? 'YouTube Music' : 'SoundCloud';
+    const svc = SVC_NAME[ROW_SVC[svcOfRow(t)]] || 'Unknown';
     const link = await songLinkOf({ ...row, uri: t.uri, id: t.id }).catch(() => '');
     const cover = (t.album?.images || []).reduce((m, i) => (!m || (i.width || 0) > (m.width || 0) ? i : m), null)?.url || row.imgLarge || row.img || '';
     const album = (typeof row.album === 'string' ? row.album : row.album?.name) || t.album?.name || '';
