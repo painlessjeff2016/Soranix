@@ -13,7 +13,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg xvfb
       - name: Check JavaScript syntax
         run: |
           for file in *.js; do node --check "$file"; done
@@ -21,3 +21,7 @@ jobs:
         run: npm run test:eclipse
         env:
           SORANIX_TEST_FFMPEG: ffmpeg
+      - name: Install Electron for the rendered audio test
+        run: node node_modules/electron/install.js
+      - name: Verify sample boundaries with Chromium's offline audio renderer
+        run: xvfb-run -a node_modules/electron/dist/electron --no-sandbox --no-zygote --in-process-gpu scripts/eclipse-render-test.cjs

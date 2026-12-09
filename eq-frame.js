@@ -67,7 +67,7 @@
     let g = EQ.wired.get(el);
     if (g) return g;
     const ctx = EQ.ctx || (EQ.ctx = new AudioContext({ latencyHint: 'playback' }));
-    const src = ctx.createMediaElementSource(el);
+    const src = el instanceof HTMLMediaElement ? ctx.createMediaElementSource(el) : el;
     const pre = ctx.createGain();
     const filters = BANDS.map((hz, i) => { const f = ctx.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = hz; f.Q.value = qOf(hz, widths[i], ctx.sampleRate); f.gain.value = 0; return f; });
     // boosted sound can go past full scale: held just under it instead of crackling
@@ -123,6 +123,12 @@
     if (EQ.ctx && EQ.ctx.state !== 'running') EQ.ctx.resume().catch(() => {});
   }
   EQ.set = s => { EQ.want = { on: !!s.on, pre: +s.pre || 0, bands: (s.bands || []).slice(0, 10).map(x => +x || 0) }; apply(); return true; };
+  // Tido's continuously scheduled Web Audio sources share the same EQ and
+  // balance/ducking graph as the media-element players.
+  EQ.attachNode = node => {
+    if (EQ.ctx && EQ.ctx !== node.context) throw new Error('Equalizer audio context mismatch');
+    EQ.ctx = node.context; EQ.media.add(node); route(graph(node), EQ.want);
+  };
   // the player's media elements: caught when the player uses them (they're never on the page)
   const catchEl = el => { if (el instanceof HTMLMediaElement && !EQ.media.has(el)) { EQ.media.add(el); if (EQ.want.on || EQ.mix) apply(); } };
   const P = HTMLMediaElement.prototype, play = P.play;

@@ -42,7 +42,7 @@ const S = {
 };
 // the list that's playing right now (the playlist window, or the library list a song came from)
 Object.defineProperty(S, 'now', { get: () => (S.src === 'lib' ? S.lib : S.pl), set: v => { if (S.src === 'lib') S.lib = v; else S.pl = v; } });
-const saveNow = () => { LS.set('plSrc', S.src); LS.set('plLib', S.src === 'lib' ? S.lib : []); };
+const saveNow = () => { LS.set('plSrc', S.src); LS.set('plLib', S.src === 'lib' ? S.lib : []); if (typeof ecOn === 'function' && ecOn()) ecRefreshNext(); };
 /* play a list from the library (or Discover, a menu...): it plays as it is, and the playlist
    window keeps your own songs */
 function playList(tracks, i = 0) {
@@ -359,14 +359,14 @@ const T = {
   async shuffle() {
     if (!ready()) return;
     const v = !S.shuffle;
-    if (YT.on || (typeof spfOn === 'function' && spfOn())) { S.shuffle = v; renderStatus(); return showMsg('SHUFFLE: ' + (v ? 'ON' : 'OFF')); }
+    if (YT.on || (typeof spfOn === 'function' && spfOn())) { S.shuffle = v; if (typeof ecOn === 'function' && ecOn()) ecRefreshNext(); renderStatus(); return showMsg('SHUFFLE: ' + (v ? 'ON' : 'OFF')); }
     try { await api(`/me/player/shuffle?state=${v}&device_id=${S.deviceId}`, { method: 'PUT' }); S.shuffle = v; renderStatus(); showMsg('SHUFFLE: ' + (v ? 'ON' : 'OFF')); }
     catch (e) { showMsg('START A SONG FIRST, THEN TOGGLE SHUFFLE', 2500); }
   },
   async repeat() {
     if (!ready()) return;
     const next = (S.repeat + 1) % 3, name = ['off', 'context', 'track'][next];
-    if (YT.on || (typeof spfOn === 'function' && spfOn())) { S.repeat = next; renderStatus(); return showMsg('REPEAT: ' + ['OFF', 'ALL', 'ONE SONG'][next]); }
+    if (YT.on || (typeof spfOn === 'function' && spfOn())) { S.repeat = next; if (typeof ecOn === 'function' && ecOn()) ecRefreshNext(); renderStatus(); return showMsg('REPEAT: ' + ['OFF', 'ALL', 'ONE SONG'][next]); }
     try { await api(`/me/player/repeat?state=${name}&device_id=${S.deviceId}`, { method: 'PUT' }); S.repeat = next; renderStatus(); showMsg('REPEAT: ' + ['OFF', 'ALL', 'ONE SONG'][next]); }
     catch (e) { showMsg('START A SONG FIRST, THEN TOGGLE REPEAT', 2500); }
   },
@@ -676,7 +676,7 @@ function renderPL(save = true) {
       `<span class="t">${i + 1}. ${esc(t.artist)} - ${esc(t.name)}</span><span class="d">${fmt(t.dur)}</span></div>`).join('');
   }
   updPlTime();
-  if (save) LS.set('pl', S.pl);
+  if (save) { LS.set('pl', S.pl); if (typeof ecOn === 'function' && ecOn()) ecRefreshNext(); }
   renderStatus();
 }
 /* "selected time / total time" box under the playlist */
@@ -5188,8 +5188,9 @@ const QU = { items: LS.get('myQueue', []) };
 const songKey = t => ((t?.name || '') + '|' + ((t?.artist || t?.artists?.[0]?.name || '').split(',')[0])).toLowerCase().trim();
 const sameSong = (a, b) => !!a && !!b && (a.uri === b.uri || (b.linked_from?.uri && a.uri === b.linked_from.uri) || songKey(a) === songKey(b));
 // (YouTube Music mode has a queue of its own: the two never mix)
-function saveQueue() { LS.set(YT.on ? W().queue : 'myQueue', QU.items); }
+function saveQueue() { LS.set(YT.on ? W().queue : 'myQueue', QU.items); if (typeof ecOn === 'function' && ecOn()) ecRefreshNext(); }
 function queuePlayed(t) {
+  if (typeof ecOn === 'function' && ecOn()) return; // Tido consumes queued rows at the scheduled transition.
   if (!t) return;
   const i = QU.items.findIndex(x => sameSong(x, { ...t, artist: t.artists?.map(a => a.name).join(', ') }));
   if (i >= 0) { QU.items.splice(0, i + 1); saveQueue(); renderQueue(); }

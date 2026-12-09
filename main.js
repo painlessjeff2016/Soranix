@@ -28,7 +28,7 @@ const TYPES = {
   '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp',
 };
 // only the app's own files are served (never node_modules or anything else in the folder)
-const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'spf.js', 'local.js', 'eclipse.js', 'chat.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
+const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'spf.js', 'local.js', 'eclipse.js', 'eclipse-gapless.js', 'chat.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
 const isPublic = rel => PUBLIC.has(rel) || /^icons\/[\w.-]+\.(png|ico|webp)$/.test(rel) || /^vendor\/[\w.-]+\.js$/.test(rel);
 // where updates come from (GitHub releases of this repository, nothing else)
 const REPO = 'painlessjeff2016/Soranix';

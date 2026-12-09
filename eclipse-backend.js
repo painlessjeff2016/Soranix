@@ -167,7 +167,7 @@ class EclipseBackend {
     this.pending.set(key, work);
     try { return await work; } finally { if (this.pending.get(key) === work) this.pending.delete(key); }
   }
-  publicMedia(m) { return { path: '/eclipse-media/' + m.ticket, sampleRate: m.sampleRate || 0, bitDepth: m.bitDepth || 0, codec: m.codec || '', quality: m.quality || this.config.quality }; }
+  publicMedia(m) { return { path: '/eclipse-media/' + m.ticket, sampleRate: m.sampleRate || 0, bitDepth: m.bitDepth || 0, codec: m.codec || '', quality: m.quality || this.config.quality, channels: m.channels || 0, duration: m.duration || 0 }; }
   async prepareOne(id, key, epoch) {
     const s = await this.request('stream/' + encodeURIComponent(id));
     if (s.encrypted) throw new Error('Encrypted Tido audio is not supported. Choose a stereo quality.');
@@ -200,6 +200,8 @@ class EclipseBackend {
       if (audioHeader.subarray(0, 4).toString() === 'fLaC' && audioHeader.length >= 26) {
         const packed = audioHeader.readBigUInt64BE(18);
         m.sampleRate = Number(packed >> 44n);
+        m.channels = Number((packed >> 41n) & 7n) + 1;
+        m.duration = m.sampleRate ? Number(packed & ((1n << 36n) - 1n)) / m.sampleRate : 0;
         m.bitDepth = Number((packed >> 36n) & 31n) + 1;
       }
       if (epoch !== this.generation) throw new Error('Eclipse account changed. Try again.');

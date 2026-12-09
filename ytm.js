@@ -622,6 +622,7 @@ function ytStoppedByItself(st, cur, sid) {
   ytCall('play').catch(() => {});
 }
 function ytWatch() {
+  if (YT.svc === 'ec') return; // Tido's scheduled sources own their track boundary.
   const st = YT.st;
   if (!st) return;
   const cur = S.now[S.plCur], sid = YT.altOf[st.id] || st.id;
