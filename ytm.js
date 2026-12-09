@@ -12,6 +12,7 @@ const WEB = {
   ytm: { name: 'YouTube Music', up: 'YOUTUBE MUSIC', pre: 'ytm:', row: 'yt', cls: 'svc-ytm', hue: 0, lf: 1, logo: 'redLogo3', logoColor: '#FF0033', queue: 'myQueueYT', liked: 'Liked music' },
   // (snap: every ordinary text green, whatever its exact shade, becomes exactly #FF5500)
   sc: { name: 'SoundCloud', up: 'SOUNDCLOUD', pre: 'sc:', row: 'sc', cls: 'svc-sc', color: '#FF9F27', snap: true, logo: 'scLogo5', logoColor: '#FF9F27', queue: 'myQueueSC', liked: 'Likes' },
+  ec: { name: 'Eclipse / Tido', up: 'ECLIPSE / TIDO', pre: 'eclipse:track:', row: 'ec', cls: 'svc-ec', color: '#b69cff', snap: true, logo: 'ecLogo1', logoColor: '#b69cff', queue: 'myQueueEC', liked: 'Saved albums' },
   lf: { name: 'Local player', up: 'LOCAL PLAYER', pre: 'file:', row: 'lf', cls: 'svc-lf', color: '#4cc9f0', snap: true, logo: 'lfLogo1', logoColor: '#4cc9f0', queue: 'myQueueLF', liked: 'All songs' },
 };
 // a service with an exact text colour: its hue, and how light / strong it is (the text green #3f3 becomes exactly it)
@@ -25,6 +26,7 @@ for (const w of Object.values(WEB)) if (w.color) { const [h, s, l] = hexHsl(w.co
 // to pink at max, SoundCloud orange to yellow at max
 WEB.ytm.volFrom = 360; WEB.ytm.volTo = 320;
 WEB.sc.volFrom = WEB.sc.hue; WEB.sc.volTo = 55;
+WEB.ec.volFrom = 260; WEB.ec.volTo = 300;
 WEB.lf.volFrom = 195; WEB.lf.volTo = 165;
 const W = () => WEB[YT.svc];
 function ytVolHue(v) {
@@ -128,7 +130,7 @@ const SC_LOCAL = {
 const SC_WINDOW = new Set(['signin', 'verify', 'logout', 'show', 'hide', 'stop', 'warm']);
 const scRoute = (fn, args) => (fn in SC_LOCAL ? Promise.resolve().then(() => SC_LOCAL[fn](...args))
   : SC_WINDOW.has(fn) ? window.desktop.sc(fn, args) : window.desktop.scapi(fn, args));
-const webCall = (svc, fn, ...args) => (svc === 'sc' ? scRoute(fn, args) : window.desktop.ytm(fn, args))
+const webCall = (svc, fn, ...args) => (svc === 'ec' ? ecRoute(fn, args) : svc === 'sc' ? scRoute(fn, args) : window.desktop.ytm(fn, args))
   .catch(e => {
     const msg = String(e?.message || e).replace(/^Error invoking remote method '\w+': (Error: )?/, '');
     // SoundCloud wants its human check (or is blocking): Verify SoundCloud shows up in the library
@@ -137,9 +139,9 @@ const webCall = (svc, fn, ...args) => (svc === 'sc' ? scRoute(fn, args) : window
   });
 const ytCall = (fn, ...args) => webCall(YT.svc, fn, ...args);
 // the service a row belongs to ('sp' Spotify, 'yt' YouTube Music, 'sc' SoundCloud, 'lf' Local player), and the one playing
-const svcOfRow = t => { const u = t?.uri || ''; return /^ytm:/.test(u) ? 'yt' : /^sc:/.test(u) ? 'sc' : /^file:/.test(u) ? 'lf' : 'sp'; };
+const svcOfRow = t => { const u = t?.uri || ''; return /^eclipse:/.test(u) ? 'ec' : /^ytm:/.test(u) ? 'yt' : /^sc:/.test(u) ? 'sc' : /^file:/.test(u) ? 'lf' : 'sp'; };
 const curRow = () => (YT.on ? W().row : 'sp');
-const ROW_SVC = { sp: 'spotify', yt: 'ytm', sc: 'sc', lf: 'lf' }, SVC_NAME = { spotify: 'Spotify', ytm: 'YouTube Music', sc: 'SoundCloud', lf: 'Local player' };
+const ROW_SVC = { sp: 'spotify', yt: 'ytm', sc: 'sc', lf: 'lf', ec: 'ec' }, SVC_NAME = { spotify: 'Spotify', ytm: 'YouTube Music', sc: 'SoundCloud', lf: 'Local player', ec: 'Eclipse / Tido' };
 
 /* ---------- choosing the service ---------- */
 // how long a switch took, from the click until the new service can play (in the log)
@@ -170,7 +172,8 @@ function chooseService() {
       `<div class="dlg-body"><div class="dlg-msg">What should Soranix play?</div>` +
       `<div class="svc-pick"><button class="btn svc-btn svc-sp" data-s="spotify"><i class="svc-logo"></i>Spotify</button>` +
       `<button class="btn svc-btn svc-yt" data-s="ytm"><i class="svc-logo"></i>YouTube Music</button>` +
-      `<button class="btn svc-btn svc-sc" data-s="sc"><i class="svc-logo"></i>SoundCloud</button></div>` +
+      `<button class="btn svc-btn svc-sc" data-s="sc"><i class="svc-logo"></i>SoundCloud</button>` +
+      `<button class="btn svc-btn svc-ec" data-s="ec">Eclipse / Tido</button></div>` +
       `<label class="svc-remember"><input type="checkbox" data-r${saved && !LS.get('serviceAsk', true) ? ' checked' : ''}> Remember my choice (change it later in Settings)</label>` +
       `<div class="svc-foot-row"><div class="dlg-note">YouTube Music and SoundCloud are tests: they may have rough edges.</div>` +
       `<button class="btn sm svc-local-btn" data-s="lf" title="Play local music files from your PC (no sign-in, no internet)">Local player</button></div></div></div>`;
@@ -220,6 +223,7 @@ function serviceMenu() {
     { label: 'Spotify', check: cur === 'spotify', fn: () => cur !== 'spotify' && switchService('spotify') },
     { label: 'YouTube Music (test)', check: cur === 'ytm', disabled: !window.desktop?.ytm, fn: () => cur !== 'ytm' && switchService('ytm') },
     { label: 'SoundCloud (test)', check: cur === 'sc', disabled: !window.desktop?.sc, fn: () => cur !== 'sc' && switchService('sc') },
+    { label: 'Eclipse / Tido', check: cur === 'ec', disabled: !window.desktop?.eclipse, fn: () => cur !== 'ec' && switchService('ec') },
     { label: 'Local player (your PC)', check: cur === 'lf', disabled: !window.desktop?.lf, fn: () => cur !== 'lf' && switchService('lf') },
     '-',
     { label: 'Ask every time Soranix starts', check: LS.get('serviceAsk', true), fn: () => LS.set('serviceAsk', !LS.get('serviceAsk', true)) },
@@ -237,7 +241,7 @@ function serviceSwitch() {
   // (the outer box is placed in screen pixels; the inner one is zoomed like the player)
   el.innerHTML = `<div class="svcfly-in"><div class="svcfly-title">MUSIC SERVICE</div>` +
     `<div class="svc-toggle on-${cur}"><i class="knob"></i>` +
-    `<span data-s="spotify" title="Play Spotify">SPOTIFY</span><span data-s="ytm" title="Play YouTube Music (test)">YT MUSIC</span><span data-s="sc" title="Play SoundCloud (test)">SOUNDCLOUD</span><span data-s="lf" title="Play local music files from your PC">LOCAL</span></div></div>`;
+    `<span data-s="spotify" title="Play Spotify">SPOTIFY</span><span data-s="ytm" title="Play YouTube Music (test)">YT MUSIC</span><span data-s="sc" title="Play SoundCloud (test)">SOUNDCLOUD</span><span data-s="lf" title="Play local music files from your PC">LOCAL</span><span data-s="ec" title="Play Eclipse / Tido">TIDO</span></div></div>`;
   $('#desktop').appendChild(el);
   // under the logo, right edges lined up, kept on the player's screen
   const r = $('#acct').getBoundingClientRect(), d = displayOf(winEl('main')) || primaryDisplay();
@@ -663,6 +667,7 @@ function ytMenuItems(items) {
 
 /* ---------- library ---------- */
 function ytTreeHead() {
+  if (YT.svc === 'ec') return ecTreeHead();
   $('#treehead').innerHTML =
     `<div class="th-top"><span class="th-title">${W().name}</span>${thToggles()}` +
     `<button class="btn sm th-plus" id="th-refresh" title="Load your playlists again">⟳</button>` +
@@ -672,6 +677,7 @@ function ytTreeHead() {
   if ($('#th-new')) $('#th-new').onclick = () => scNewPlaylist([]);
 }
 function ytRenderTree() {
+  if (YT.svc === 'ec') return ecRenderTree();
   const nodes = [
     ['grp', 'Find music'],
     ...(YT.svc === 'sc' && YT.blocked ? [['scverify', 'Verify SoundCloud (bot check)']] : []),
@@ -719,6 +725,7 @@ async function scLoggedIn(a) {
 }
 function scLoginFailed(msg) { libStatus(msg); showMsg('SOUNDCLOUD: ' + String(msg).toUpperCase(), 4000); }
 async function ytOpenNode(id) {
+  if (YT.svc === 'ec') return ecOpenNode(id);
   L.node = id; ytRenderTree();
   if (id === 'ythome') return ytHome();
   if (id === 'ytsearch') { $('#q').focus(); return setView({ node: id, kind: 'track', title: 'Search ' + W().name, sub: 'Type in the box above and press Enter.', rows: [], empty: 'Search for any song or artist.' }); }
@@ -784,6 +791,7 @@ function ytItem(it) {
   return { type: 'playlist', uri: YT.svc + '-pl:' + it.id, id: it.id, name: it.name, owner: parts[0] || '', count: parts.slice(1).join(' \u2022 '), img: it.img, num: it.num, ownerId: it.ownerId, link: it.link };
 }
 async function ytSearch(q, filter = YT.searchTab || 'all', push = true) {
+  if (YT.svc === 'ec') return ecSearch(q, ['artists', 'albums', 'playlists'].includes(filter) ? filter : 'tracks', push);
   q = String(q || '').trim(); if (!q) return;
   L.q = q; YT.searchTab = filter;
   const kind = { albums: 'album', artists: 'artist', playlists: 'playlist' }[filter] || 'track';
@@ -871,6 +879,7 @@ function ytCardClick(i) {
 
 /* an album, artist or playlist from the search: its songs */
 function ytOpenItem(r, noInfo = false) {
+  if (YT.svc === 'ec') return ecOpenItem(r);
   if (r.type === 'album') return ytList({ node: 'ytsearch', title: r.name, sub: [r.artist, r.year].filter(Boolean).join(' - ') || 'Album', img: r.img },
     async () => (await ytCached('album:' + r.id, YT_KEEP.lookup, () => ytCall('album', r.id)))
       .map(s => ({ ...s, img: s.img || r.img, imgLarge: s.imgLarge || r.imgLarge, album: s.album || r.name, artists: s.artists.length ? s.artists : [r.artist].filter(Boolean) })));
@@ -1011,6 +1020,7 @@ async function openWebArtist(w) {
    your SoundCloud Likes, or add them to one of your playlists there. The saved copies of those lists
    are dropped, so they show the change next time. */
 function webSongMenuItems(tracks, src) {
+  if (YT.svc === 'ec') return ecSongMenuItems(tracks);
   const mine = tracks.filter(t => svcOfRow(t) === W().row && t.id);
   if (!mine.length) return [];
   const sc = YT.svc === 'sc', inLiked = src?.from === 'lib' && L.view?.node === 'ytliked';
@@ -1054,6 +1064,11 @@ async function webAddToPlaylist(tracks, p) {
    Its songs (the same saved copies opening it uses) can be played, queued or added to the playlist
    window without opening it first; an artist also has their Wikipedia info; and a link to it. */
 async function webItemSongs(r) {
+  if (YT.svc === 'ec') {
+    if (r.type === 'artist') return [];
+    const data = await ecApi(r.type, r.id);
+    return (data.tracks || []).map(t => ecRow(t, 'track', data));
+  }
   const list = await (r.type === 'album' ? ytCached('album:' + r.id, YT_KEEP.lookup, () => ytCall('album', r.id))
     : r.type === 'artist' ? ytCached('artist:' + r.id, YT_KEEP.list, () => ytCall('artist', r.id))
       : ytCached('pl:' + r.id, YT_KEEP.list, () => ytCall('playlist', r.id)));
@@ -1061,6 +1076,7 @@ async function webItemSongs(r) {
     .map(ytRow).filter(Boolean);
 }
 function webItemLink(r) {
+  if (YT.svc === 'ec') return '';
   if (r.link) return r.link;   // (SoundCloud gives every item its page, its own mixes too)
   if (YT.svc === 'sc') return String(r.id).startsWith('urn:') ? '' : 'https://soundcloud.com' + r.id;
   return r.type === 'playlist' ? 'https://music.youtube.com/playlist?list=' + r.id : 'https://music.youtube.com/browse/' + r.id;
@@ -1150,6 +1166,7 @@ async function scDropSongs(idx, gap) {
 async function songLinkOf(r) {
   if (!r) return '';
   const s = svcOfRow(r), id = r.id || String(r.uri || '').split(':').pop();
+  if (s === 'ec') return '';
   if (s === 'yt') return 'https://music.youtube.com/watch?v=' + id;
   if (s === 'sc') return r.url ? 'https://soundcloud.com' + r.url : await scApi('trackLink', id);
   const [, type, sid] = String(r.uri || '').split(':');
@@ -1219,7 +1236,7 @@ function webContainerMenu(r) {
     { label: 'Add to Soranix playlist', key: 'E', fn: withSongs(t => { const n = plAdd(t, false); showMsg(`ADDED ${songs(n).toUpperCase()} TO PLAYLIST`); }) },
     r.type === 'artist' && { label: 'Artist info (Wikipedia)', fn: () => openWebArtist({ name: r.name, img: r.imgLarge || r.img, id: r.id }) },
     ...scLikeItems(r),
-    window.desktop?.dl && r.type !== 'artist' && { label: 'Download...', fn: withSongs(t => downloadSongs(t, r.name)) },
+    window.desktop?.dl && YT.svc !== 'ec' && r.type !== 'artist' && { label: 'Download...', fn: withSongs(t => downloadSongs(t, r.name)) },
     link && '-',
     link && { label: `Copy ${W().name} link`, fn: () => copyText(link, 'LINK') },
   ].filter(Boolean);

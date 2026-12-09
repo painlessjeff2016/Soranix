@@ -300,6 +300,7 @@ const idlScPage = t => (svcOfRow(t) === 'sc' && !idlGoPlus(t) && /^\/[^/]+\/[^/]
 // a SoundCloud song's artwork at its biggest (the files get a 600x600 copy of it)
 const idlScArt = t => t.scArt || String(idlCover(t) || '').replace(/-(large|t\d+x\d+|crop)\.(jpg|png)/, '-original.$2');
 async function downloadSongs(tracks, name = '') {
+  if (tracks?.some(t => svcOfRow(t) === 'ec')) return showMsg('TIDO DOWNLOADS ARE AVAILABLE IN GROOVEDL', 2500);
   if (!window.desktop?.dl) return showMsg('DOWNLOADING NEEDS THE DESKTOP APP', 2000);
   tracks = (tracks || []).filter(t => t && t.type !== 'episode' && !t.episode);
   if (!tracks.length) return showMsg('NO SONGS TO DOWNLOAD', 1500);

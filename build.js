@@ -9,7 +9,7 @@ const ROOT = __dirname;
 const OUT = path.join(ROOT, 'release', 'Soranix');
 const DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 const RCEDIT = path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
-const APP_FILES = ['main.js', 'preload.js', 'index.html', 'app.js', 'ytm.js', 'ytm-bridge.js', 'ytm-preload.js', 'eq-frame.js', 'spw-preload.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json', 'downloads.js', 'import-dl.js', 'spf.js', 'local.js', 'local-tags.js', 'chat.js'];
+const APP_FILES = ['main.js', 'preload.js', 'index.html', 'app.js', 'ytm.js', 'ytm-bridge.js', 'ytm-preload.js', 'eq-frame.js', 'spw-preload.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json', 'downloads.js', 'import-dl.js', 'spf.js', 'local.js', 'eclipse.js', 'eclipse-backend.js', 'eclipse-manifests.js', 'local-tags.js', 'chat.js'];
 const pkg = require('./package.json');
 
 const step = s => console.log('\n== ' + s);
@@ -36,6 +36,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'vendor')))
 fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({
   name: 'soranix', productName: 'Soranix', version: pkg.version, main: 'main.js', description: pkg.description,
 }, null, 2));
+
+fs.cpSync(path.join(ROOT, 'node_modules', '@xmldom', 'xmldom'), path.join(appDir, 'node_modules', '@xmldom', 'xmldom'), { recursive: true });
 
 step('Setting the icon and name on Soranix.exe');
 execFileSync(RCEDIT, [path.join(OUT, 'Soranix.exe'),

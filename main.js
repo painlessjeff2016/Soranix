@@ -7,6 +7,7 @@
 // URI registered with Spotify) by a tiny built-in server, so no Python is needed.
 const { app, BrowserWindow, components, screen, ipcMain, shell, Menu, session, webFrameMain, Notification, Tray, dialog } = require('electron');
 const { PLAYABLE_EXT, UNSUPPORTED_EXT, MIME_BY_EXT, readTags } = require('./local-tags');
+const { EclipseBackend } = require('./eclipse-backend');
 const http = require('http');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
@@ -27,10 +28,10 @@ const TYPES = {
   '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp',
 };
 // only the app's own files are served (never node_modules or anything else in the folder)
-const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'spf.js', 'local.js', 'chat.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
+const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'spf.js', 'local.js', 'eclipse.js', 'chat.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
 const isPublic = rel => PUBLIC.has(rel) || /^icons\/[\w.-]+\.(png|ico|webp)$/.test(rel) || /^vendor\/[\w.-]+\.js$/.test(rel);
 // where updates come from (GitHub releases of this repository, nothing else)
-const REPO = 'mixooo/Soranix';
+const REPO = 'painlessjeff2016/Soranix';
 const fromRepo = u => typeof u === 'string' && u.startsWith(`https://github.com/${REPO}/releases/download/`);
 const isNewer = (a, b) => {
   const p = v => String(v).split('.').map(n => parseInt(n, 10) || 0);
@@ -54,12 +55,17 @@ function openLink(url) {
 }
 
 let lfServe = null;
+let eclipseBackend = null;
 function startServer() {
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
       let rel;
       try { rel = decodeURIComponent(new URL(req.url, ORIGIN).pathname).replace(/^\/+/, '') || 'index.html'; }
       catch { res.writeHead(400); return res.end(); }
+      if (rel.startsWith('eclipse-media/')) {
+        if (!eclipseBackend || (req.headers.origin && req.headers.origin !== ORIGIN) || (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site']))) { res.writeHead(403); return res.end(); }
+        eclipseBackend.serve(req, res, rel).catch(() => { if (!res.headersSent) res.writeHead(502); res.end(); }); return;
+      }
       if (lfServe && (rel.startsWith('lf/') || rel.startsWith('lf-art/'))) { if (lfServe(req, res, rel)) return; }
       if (!isPublic(rel)) { res.writeHead(404); return res.end('Not found'); }
       fs.readFile(path.join(ROOT, rel), (err, data) => {
@@ -282,6 +288,12 @@ app.on('open-url', (e, url) => {
 app.on('activate', () => { if (host && !host.isDestroyed() && !host.isVisible()) return showPlayer(); if (host && host.isMinimized()) host.restore(); if (win && !win.isDestroyed()) { win.show(); win.focus(); } });
 
 app.whenReady().then(async () => {
+  eclipseBackend = new EclipseBackend({ userData: app.getPath('userData'), safeStorage: require('electron').safeStorage });
+  ipcMain.handle('eclipse', async (event, fn, args) => {
+    if (event.senderFrame?.url !== ORIGIN + '/' && event.senderFrame?.url !== ORIGIN + '/index.html') throw new Error('Eclipse is available only to the Soranix player.');
+    if (!Array.isArray(args) || args.length > 4) throw new Error('Invalid Eclipse request.');
+    return eclipseBackend.call(fn, args);
+  });
   if (!(await gpuStartCheck())) return;   // (Automatic changed its mind: restarting)
   // macOS keeps a small menu so Cmd+Q and copy / paste (Spotify login) work; elsewhere none
   Menu.setApplicationMenu(IS_MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
@@ -2726,3 +2738,5 @@ app.whenReady().then(async () => {
 
   win.loadURL(ORIGIN + '/');
 });
+
+app.on('will-quit', () => eclipseBackend?.dispose());

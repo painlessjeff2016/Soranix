@@ -1053,3 +1053,14 @@ html.no-rowart .grid th.num,html.no-rowart .grid td.num{width:36px}   /* Setting
 .spf-pick-t{color:#e6e8f0;font:bold 12px/1.3 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spf-pick-s{color:#9aa0c4;font:11px/1.3 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spf-pick-d{color:#8a8ea8;font:11px var(--mono);flex:none}
+
+/* Fifth music service: Eclipse / Tido. */
+.svc-pick{flex-wrap:wrap}
+.svc-ec{color:#b69cff}
+.svc-toggle{width:385px}
+.svc-toggle .knob{width:calc(20% - 2px)}
+.svc-toggle.on-ytm .knob{left:calc(20% + 1px)}
+.svc-toggle.on-sc .knob{left:calc(40% + 1px)}
+.svc-toggle.on-lf .knob{left:calc(60% + 1px)}
+.svc-toggle.on-ec .knob{left:calc(80% + 1px)}
+.svc-toggle.on-ec span[data-s=ec]{color:#b69cff}

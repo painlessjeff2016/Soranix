@@ -730,9 +730,9 @@ function mixMenu(tracks) {
 }
 function mixOpen(id, push = true) {
   const l = mixById(id); if (!l) return;
-  const n = { sp: 0, yt: 0, sc: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
+  const n = { sp: 0, yt: 0, sc: 0, lf: 0, ec: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
   setView({ node: 'mix:' + id, mixId: id, kind: 'track', title: l.name, rows: l.songs.map(s => ({ ...s, mix: true })),
-    sub: `${songs(l.songs.length)}: ${n.sp} on Spotify (green), ${n.yt} on YouTube Music (red), ${n.sc} on SoundCloud (orange)`,
+    sub: `${songs(l.songs.length)}: ${n.sp} on Spotify (green), ${n.yt} on YouTube Music (red), ${n.sc} on SoundCloud (orange), ${n.ec} on Tido, ${n.lf} local`,
     empty: 'Empty. Right-click any song > Add to mixed playlist.',
     actions: [['Rename', () => mixRename(l)], ['Delete', () => mixDelete(l)]] }, push);
 }
@@ -1226,7 +1226,7 @@ function renderView() {
     `<div>${esc(v.title || '')}${v.sub ? `<div class="sub">${esc(v.sub)}</div>` : ''}</div>` +
     (v.actions || []).map((a, i) => `<button class="btn sm" data-a="${i}">${esc(a[0])}</button>`).join('') +
     // download every song of this list into a folder named after it (import-dl.js; hidden for local-only lists)
-    (window.desktop?.dl && !(typeof locOn === 'function' && locOn()) && v.kind !== 'cards' && v.rows?.some(r => r?.type === 'track' && svcOfRow(r) !== 'lf') ? `<button class="np-dl lib-dl" id="lib-dl" title="Download all the songs in this list into a folder named after it">&#x2913;</button>` : '') +
+    (window.desktop?.dl && !(typeof locOn === 'function' && locOn()) && v.kind !== 'cards' && v.rows?.some(r => r?.type === 'track' && !['lf', 'ec'].includes(svcOfRow(r))) ? `<button class="np-dl lib-dl" id="lib-dl" title="Download all the songs in this list into a folder named after it">&#x2913;</button>` : '') +
     `<button class="btn sm yellow lyr-btn" id="lyr-open" title="Cover art and lyrics for the playing song">Now Playing</button>`;
   $$('#viewhead button[data-a]').forEach(b => b.onclick = () => v.actions[+b.dataset.a][1]());
   $('#lyr-open').onclick = () => toggleLyrics();
@@ -2180,7 +2180,7 @@ async function songMenu(e, tracks, src) {
       { label: tracks.length > 1 ? 'Copy "Artist - Title" (all)' : 'Copy "Artist - Title"', fn: () => copyText(tracks.map(t => `${t.artist} - ${t.name}`).join('\n'), 'TITLE') },
     ].filter(Boolean) },
     // save as audio files (import-dl.js; hidden when only local songs are selected)
-    window.desktop?.dl && tracks.some(t => svcOfRow(t) !== 'lf') && { label: tracks.length > 1 ? `Download ${songs(tracks.length)}...` : 'Download...', fn: () => downloadSongs(tracks.filter(t => svcOfRow(t) !== 'lf'), src.playlist?.name || (L.view?.mixId ? L.view.title : '')) },
+    window.desktop?.dl && tracks.some(t => !['lf', 'ec'].includes(svcOfRow(t))) && { label: tracks.length > 1 ? `Download ${songs(tracks.length)}...` : 'Download...', fn: () => downloadSongs(tracks.filter(t => !['lf', 'ec'].includes(svcOfRow(t))), src.playlist?.name || (L.view?.mixId ? L.view.title : '')) },
   ].filter(Boolean);
   openMenu(pos, items);
   // open instantly, then flip the Like item once Spotify answers
@@ -2246,7 +2246,7 @@ function mainMenu(e) {
     ['Visualizer window', () => toggleVizWin()],
     ['Equalizer window   (Alt+G)', () => toggleEqWin()],
     ['Now Playing window', () => toggleLyrics()],
-    ...(YT.on && !(typeof locOn === 'function' && locOn()) ? [['Song comments', () => typeof toggleChatWin === 'function' && toggleChatWin()]] : []),
+    ...(YT.on && YT.svc !== 'ec' && !(typeof locOn === 'function' && locOn()) ? [['Song comments', () => typeof toggleChatWin === 'function' && toggleChatWin()]] : []),
     '-',
     ['Open file(s)...', () => typeof lfOpenFiles === 'function' && lfOpenFiles()],
     ['Add folder...', () => typeof lfAddFolder === 'function' && lfAddFolder()],
@@ -2298,7 +2298,7 @@ function settingsItems() {
     { label: `Global hotkeys (${keyName(GK.got.toggle) || 'Ctrl+Alt+Space'}, Ctrl+Alt+arrows), also in games`, check: LS.get('globalKeys', false), disabled: !window.desktop?.globalKeys, fn: () => setGlobalKeys(!LS.get('globalKeys', false)) },
     { label: 'Song covers in the library lists', check: rowArt(), fn: () => setRowArt(!rowArt()) },
     { label: 'Lyrics on the MilkDrop visualizer', check: VL.on, fn: () => setVisLyrics(!VL.on) },
-    ...(YT.on ? [{ label: 'Comments on the MilkDrop visualizer', check: typeof CHAT !== 'undefined' && CHAT.mdOn, fn: () => typeof setMdComments === 'function' && setMdComments(!CHAT.mdOn) }] : []),
+    ...(YT.on && YT.svc !== 'ec' ? [{ label: 'Comments on the MilkDrop visualizer', check: typeof CHAT !== 'undefined' && CHAT.mdOn, fn: () => typeof setMdComments === 'function' && setMdComments(!CHAT.mdOn) }] : []),
     { label: 'Lower music while someone talks (Discord, TeamSpeak...)', disabled: !window.desktop?.setDuck, sub: () =>
       [['Off', 0], ['A little (50%)', 50], ['A lot (80%)', 80], ['Silent', 100]].map(([n, v]) => ({ label: n, check: LS.get('duck', 0) === v, fn: () => setDuck(v) })) },
     { label: 'After a searched song, play similar music', check: radioEnabled(), fn: () => { LS.set('songRadio', !radioEnabled()); showMsg(radioEnabled() ? 'SEARCHED SONGS: SIMILAR MUSIC PLAYS NEXT' : 'SEARCHED SONGS: THE OTHER RESULTS PLAY NEXT', 2500); } },
@@ -2396,6 +2396,7 @@ async function boot() {
     const started = typeof lfStart === 'function' ? lfStart() : Promise.resolve();
     reveal(); return started;
   }
+  if (svc === 'ec') { const started = ecStart(); reveal(); return started; }
   if (WEB[svc]) { const started = ytStart(svc); reveal(); return started; }
   if (!LS.get('spFree', false)) window.desktop?.ytm?.('stop');
   window.desktop?.sc?.('stop');
@@ -2498,7 +2499,7 @@ function lyrLookup(t, info) {
     }
     // a song from your own files: its own lyrics (.lrc next to it, or in its tags) first
     const loc = svcOfRow(t) === 'lf' && typeof lfLyrics === 'function' ? await lfLyrics(t) : null;
-    const j = loc || (smart ? await smartLyrics(t, info) : YT.on && !(typeof locOn === 'function' && locOn()) ? await ytLyrics(t, info) : await fetchLyrics(info));
+    const j = loc || (smart ? await smartLyrics(t, info) : YT.on && YT.svc !== 'ec' && !(typeof locOn === 'function' && locOn()) ? await ytLyrics(t, info) : await fetchLyrics(info));
     // (Smart lyrics switched while this ran: its answer is for the other setting, not kept)
     if (smart === lyrSmartOn()) LYR.cache.set(key, j);
     return j;
@@ -3521,7 +3522,7 @@ function winDialog({ title = 'SORANIX', message = '', fields = [], ok = 'OK', ca
       const vals = inputs.map(x => x.value);
       const miss = fields.findIndex((f, i) => f.required && !vals[i].trim());
       if (miss >= 0) { inputs[miss].focus(); inputs[miss].classList.add('need'); return; }
-      const out = vals.map(v => v.trim());
+      const out = vals.map((v, i) => fields[i].preserveWhitespace ? v : v.trim());
       if (image) out.image = picked;
       done(out);
     };
@@ -4998,7 +4999,7 @@ function mdPresetItems() {
     { label: 'MilkDrop: random preset', disabled: !MD.vis, fn: () => mdPreset(Math.floor(Math.random() * MD.names.length)) },
     { label: 'MilkDrop: change preset every 20 s', check: MD.auto, fn: () => $('#md-auto').click() },
     { label: 'MilkDrop: show lyrics', check: VL.on, fn: () => setVisLyrics(!VL.on) },
-    ...(YT.on ? [{ label: 'MilkDrop: show comments', check: typeof CHAT !== 'undefined' && CHAT.mdOn, fn: () => typeof setMdComments === 'function' && setMdComments(!CHAT.mdOn) }] : []),
+    ...(YT.on && YT.svc !== 'ec' ? [{ label: 'MilkDrop: show comments', check: typeof CHAT !== 'undefined' && CHAT.mdOn, fn: () => typeof setMdComments === 'function' && setMdComments(!CHAT.mdOn) }] : []),
     { label: 'MilkDrop presets', sub: [
       { label: 'Get more presets...', fn: getPresets },
       { label: 'Load a preset file (.json)...', fn: mdPickFiles },

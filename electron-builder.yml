@@ -29,7 +29,7 @@ files:
   - vendor/**
   # Mac: notices when someone talks (built from helpers/voice.swift by the workflow)
   - helpers/voice-mac
-  - "!node_modules/**"
+  - "node_modules/@xmldom/xmldom/**"
 
 # macOS: castLabs VMP signature, which has to come before the Mac code signature
 afterPack: scripts/vmp-sign.js
@@ -85,4 +85,4 @@ appImage:
 deb:
   packageCategory: sound
   # (pulseaudio-utils: lower music while someone talks)
-  recommends: [libappindicator3-1, pulseaudio-utils]
+  recommends: [libappindicator3-1, pulseaudio-utils, ffmpeg]

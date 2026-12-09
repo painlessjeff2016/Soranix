@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('desktop', {
   ytm: (fn, args) => ipcRenderer.invoke('ytm', fn, args || []),
   onYtm: cb => ipcRenderer.on('ytm-event', (_e, m) => cb(m)),
   sc: (fn, args) => ipcRenderer.invoke('sc', fn, args || []),
+  eclipse: (fn, args) => ipcRenderer.invoke('eclipse', fn, args || []),
   scapi: (fn, args) => ipcRenderer.invoke('scapi', fn, args || []),
   // Discord: the "Listening to ..." activity (app id of the service, and what to show; none = off)
   discord: (appId, activity) => ipcRenderer.invoke('discord', appId || '', activity || null),

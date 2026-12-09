@@ -111,7 +111,7 @@ module.exports = function setupDownloads({ ipcMain, app, shell, getWin, scLogin 
   function install(force) {
     if (!installing) installing = (async () => {
       fs.mkdirSync(TOOLS, { recursive: true });
-      if (force === 'ytdlp' || !fs.existsSync(bin('yt-dlp'))) {
+      if (force !== 'ffmpeg' && (force === 'ytdlp' || !fs.existsSync(bin('yt-dlp')))) {
         const tmp = bin('yt-dlp') + '.new';
         await fetchChecked(YT_REL, YT_ASSET, 'SHA2-256SUMS', tmp, 'yt-dlp');
         if (!IS_WIN) fs.chmodSync(tmp, 0o755);
@@ -314,7 +314,7 @@ module.exports = function setupDownloads({ ipcMain, app, shell, getWin, scLogin 
 
   ipcMain.handle('dl', async (_e, fn, arg) => {
     if (fn === 'status') return status();
-    if (fn === 'install') return install(arg === 'ytdlp' ? 'ytdlp' : '');
+    if (fn === 'install') return install(['ytdlp', 'ffmpeg'].includes(arg) ? arg : '');
     if (fn === 'set') {
       if (arg && (arg.format === 'm4a' || arg.format === 'mp3')) SET.format = arg.format;
       if (arg && typeof arg.m3u === 'boolean') SET.m3u = arg.m3u;

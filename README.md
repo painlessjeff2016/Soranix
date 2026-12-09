@@ -1,3 +1,5 @@
+> **This fork adds Eclipse / Tido support.** See [setup and playback details](ECLIPSE.md).
+
 # Soranix
 
 **A classic-style desktop music player for Spotify (Premium or free), YouTube Music, SoundCloud and your own music files on Windows, now also on Linux (test build).**
