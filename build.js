@@ -9,7 +9,7 @@ const ROOT = __dirname;
 const OUT = path.join(ROOT, 'release', 'Soranix');
 const DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 const RCEDIT = path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
-const APP_FILES = ['main.js', 'preload.js', 'index.html', 'app.js', 'ytm.js', 'ytm-bridge.js', 'ytm-preload.js', 'eq-frame.js', 'spw-preload.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json', 'downloads.js', 'import-dl.js', 'spf.js', 'local.js', 'eclipse.js', 'eclipse-gapless.js', 'eclipse-backend.js', 'eclipse-manifests.js', 'local-tags.js', 'chat.js'];
+const APP_FILES = ['main.js', 'preload.js', 'index.html', 'app.js', 'ytm.js', 'ytm-bridge.js', 'ytm-preload.js', 'eq-frame.js', 'spw-preload.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json', 'downloads.js', 'import-dl.js', 'spf.js', 'local.js', 'eclipse.js', 'eclipse-gapless.js', 'eclipse-backend.js', 'eclipse-login.js', 'eclipse-manifests.js', 'local-tags.js', 'chat.js'];
 const pkg = require('./package.json');
 
 const step = s => console.log('\n== ' + s);

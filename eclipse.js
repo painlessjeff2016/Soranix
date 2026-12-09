@@ -188,7 +188,7 @@ function ecTreeHead() {
 function ecRenderTree() {
   const nodes = [['grp', 'Tido catalogue'], ['ec:search', 'Search music'], ['ec:saved', 'Saved albums (this PC)'], ['ec:liked', 'Saved songs (this PC)'],
     ['grp', 'Eclipse account'], ['ec:configure', 'Configure Tido addon'], ['ec:tools', 'Playback tools (FFmpeg)'], ['ec:import', 'Use GrooveDL account on this PC'],
-    ...(EC.status?.signedIn ? [['ec:quality', 'Audio quality: ' + EC.status.quality], ['ec:logout', 'Sign out of Eclipse']] : [['ec:login', 'Sign in to Eclipse']]), ...mixTreeNodes()];
+    ...(EC.status?.signedIn ? [['ec:quality', 'Audio quality: ' + EC.status.quality], ['ec:login', 'Sign in again on Eclipse'], ['ec:logout', 'Sign out of Eclipse']] : [['ec:login', 'Sign in to Eclipse']]), ...mixTreeNodes()];
   $('#tree').innerHTML = nodes.map(([id, name]) => id === 'grp' ? `<div class="node grp">${esc(name)}</div>`
     : `<div class="node${L.node === id ? ' sel' : ''}" data-id="${id}">${esc(name)}</div>`).join('');
 }
@@ -219,10 +219,10 @@ async function ecOpenNode(id) {
       await ecApi('configure', values[0]); await ecRefreshStatus(); return ecOpenNode('ec:search');
     }
     if (id === 'ec:login') {
-      const values = await winDialog({ title: 'ECLIPSE LOGIN', message: 'Sign in with your Eclipse account. Your password is used for this request only.',
-        fields: [{ label: 'Email', type: 'email', required: true }, { label: 'Password', type: 'password', required: true, preserveWhitespace: true }], ok: 'Sign in' });
-      if (!values) return;
-      try { await ecApi('signin', values[0], values[1]); } finally { values.fill(''); }
+      libStatus('Sign in on Eclipse’s website in the window that opened. Soranix will reconnect automatically.');
+      await ecApi('browserSignin');
+      EC.loading++; EC.loadController?.abort(); EC.gap?.clear(); ecCancelNext(); EC.a?.pause();
+      EC.id = ''; EC.meta = null; YT.st = null; YT.last = null; S.track = null; renderStatus();
       await ecRefreshStatus(); return ecOpenNode('ec:search');
     }
     if (id === 'ec:logout') {

@@ -8,6 +8,7 @@
 const { app, BrowserWindow, components, screen, ipcMain, shell, Menu, session, webFrameMain, Notification, Tray, dialog } = require('electron');
 const { PLAYABLE_EXT, UNSUPPORTED_EXT, MIME_BY_EXT, readTags } = require('./local-tags');
 const { EclipseBackend } = require('./eclipse-backend');
+const { EclipseBrowserLogin } = require('./eclipse-login');
 const http = require('http');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
@@ -56,6 +57,7 @@ function openLink(url) {
 
 let lfServe = null;
 let eclipseBackend = null;
+let eclipseLogin = null;
 function startServer() {
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
@@ -289,9 +291,12 @@ app.on('activate', () => { if (host && !host.isDestroyed() && !host.isVisible())
 
 app.whenReady().then(async () => {
   eclipseBackend = new EclipseBackend({ userData: app.getPath('userData'), safeStorage: require('electron').safeStorage });
+  eclipseLogin = new EclipseBrowserLogin({ BrowserWindow, session, backend: eclipseBackend, getParent: () => win, icon: ICON });
   ipcMain.handle('eclipse', async (event, fn, args) => {
     if (event.senderFrame?.url !== ORIGIN + '/' && event.senderFrame?.url !== ORIGIN + '/index.html') throw new Error('Eclipse is available only to the Soranix player.');
     if (!Array.isArray(args) || args.length > 4) throw new Error('Invalid Eclipse request.');
+    if (fn === 'browserSignin') return eclipseLogin.signin();
+    if (fn === 'logout') eclipseLogin.cancel();
     return eclipseBackend.call(fn, args);
   });
   if (!(await gpuStartCheck())) return;   // (Automatic changed its mind: restarting)
@@ -2739,4 +2744,4 @@ app.whenReady().then(async () => {
   win.loadURL(ORIGIN + '/');
 });
 
-app.on('will-quit', () => eclipseBackend?.dispose());
+app.on('will-quit', () => { eclipseLogin?.cancel(); eclipseBackend?.dispose(); });

@@ -9,7 +9,6 @@ const { spawn } = require('node:child_process');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const ID = 'com.yourname.tidal.hifi';
-const LOGIN = 'https://eclipsemusic.app/api/auth/mobile/login';
 const VERIFY = 'https://eclipsemusic.app/api/auth/mobile/verify';
 const ACCESS = 'https://api.eclipsemusic.app/api/addon-access/token';
 const http = require('node:http');
@@ -67,13 +66,15 @@ class EclipseBackend {
     if (manifest.id !== ID) throw new Error('This addon is not the Eclipse Tido provider.');
     this.resetMedia(); this.config.base = base; this.config.settings = Object.fromEntries((manifest.settings || []).filter(f => f.default !== undefined).map(f => [f.key, f.default])); this.manifest = manifest; this.access = null; this.save(); return this.status();
   }
-  async signin(email, password) {
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || password.length > 4096) throw new Error('Enter your Eclipse email and password.');
-    const epoch = this.generation;
-    const j = await jsonRequest(this.fetch, LOGIN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), password }) });
-    if (epoch !== this.generation) throw new Error('Eclipse account changed. Try again.');
-    if (!j.success || !tokenOK(j.token)) throw new Error('Eclipse login failed. Check your email and password.');
-    this.resetMedia(); this.session = j.token; this.access = null; this.verified = 0; this.loadError = ''; this.save(); return this.status();
+  async acceptSession(value, epoch = this.generation, isActive = () => true) {
+    if (!tokenOK(value)) throw new Error('Eclipse did not return a valid session.');
+    if (epoch !== this.generation || !isActive()) throw new Error('Eclipse account changed. Try again.');
+    const result = await jsonRequest(this.fetch, VERIFY, { headers: { Authorization: 'Bearer ' + value } });
+    if (epoch !== this.generation || !isActive()) throw new Error('Eclipse account changed. Try again.');
+    const token = result.token || value;
+    if (!result.success || !result.user || typeof result.user !== 'object' || Array.isArray(result.user) || !tokenOK(token)) throw new Error('Eclipse could not verify this session.');
+    this.resetMedia(); this.session = token; this.access = null; this.verified = Date.now() + 300000;
+    this.loadError = ''; this.save(); return this.status();
   }
   async accessToken() {
     if (this.access && this.access.expires > Date.now() + 30000) return this.access.token;
@@ -136,7 +137,6 @@ class EclipseBackend {
       case 'importGrooveDL': return this.importGrooveDL();
       case 'status': return this.status();
       case 'configure': return this.configure(args[0]);
-      case 'signin': return this.signin(args[0], args[1]);
       case 'logout': this.resetMedia(); this.session = ''; this.access = null; this.verified = 0; this.save(); return this.status();
       case 'qualities': return this.qualities();
       case 'quality': {

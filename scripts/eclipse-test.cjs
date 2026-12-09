@@ -25,19 +25,18 @@ test('session renewal, concurrent token reuse and credentials stay main-side', a
   const b = fixture(t, async (url, options) => {
     calls.push({ url, options });
     if (url.endsWith('/manifest.json')) return reply(manifest);
-    if (url.endsWith('/login')) return reply({ success: true, token: 'account-secret' });
     if (url.endsWith('/verify')) { verifies++; return reply({ success: true, user: { id: 'test' }, token: 'renewed-secret' }); }
     if (url.includes('/addon-access/')) { accesses++; return reply({ token: 'addon-secret', expiresIn: 300 }); }
     return reply({ tracks: [] });
   });
   await b.call('configure', ['https://addon.example/config']);
-  await b.call('signin', ['test@example.com', ' password with spaces ']);
+  await b.acceptSession('browser-secret');
   await Promise.all([b.call('search', ['one']), b.call('search', ['two'])]);
   assert.equal(verifies, 1); assert.equal(accesses, 1);
   const search = calls.filter(c => c.url.includes('/search?'));
   assert.equal(search.length, 2);
   for (const c of search) { assert.equal(c.options.headers['X-Eclipse-Access'], 'addon-secret'); assert.equal(c.options.headers.Authorization, undefined); assert.equal(c.options.redirect, 'error'); }
-  assert.equal(JSON.parse(calls.find(c => c.url.endsWith('/login')).options.body).password, ' password with spaces ');
+  assert.equal(calls.find(c => c.url.endsWith('/verify')).options.headers.Authorization, 'Bearer browser-secret');
   assert.equal(JSON.stringify(b.status()).includes('secret'), false);
   assert.equal(fs.statSync(b.file).mode & 0o777, 0o600);
   assert.equal(JSON.parse(fs.readFileSync(b.file)).session, 'renewed-secret');
@@ -47,7 +46,7 @@ test('session renewal, concurrent token reuse and credentials stay main-side', a
 });
 test('encrypted storage and denied requests do not leak authentication responses', async t => {
   const b = fixture(t, async () => new Response('server-secret', { status: 403 }));
-  await assert.rejects(b.signin('email', 'password'), e => !e.message.includes('server-secret') && /denied/.test(e.message));
+  await assert.rejects(b.acceptSession('browser-secret'), e => !e.message.includes('server-secret') && /denied/.test(e.message));
   b.safeStorage = { isEncryptionAvailable: () => true, encryptString: () => Buffer.from('ciphertext'), decryptString: () => 'secret' };
   b.session = 'secret'; b.save(); const j = JSON.parse(fs.readFileSync(b.file)); assert.equal(j.encrypted, true); assert.equal(j.session, Buffer.from('ciphertext').toString('base64'));
 });

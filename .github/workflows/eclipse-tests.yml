@@ -25,3 +25,5 @@ jobs:
         run: node node_modules/electron/install.js
       - name: Verify sample boundaries with Chromium's offline audio renderer
         run: xvfb-run -a node_modules/electron/dist/electron --no-sandbox --no-zygote --in-process-gpu scripts/eclipse-render-test.cjs
+      - name: Verify automatic Eclipse browser sign-in handoff
+        run: xvfb-run -a node_modules/electron/dist/electron --no-sandbox --no-zygote --in-process-gpu scripts/eclipse-browser-login-test.cjs
