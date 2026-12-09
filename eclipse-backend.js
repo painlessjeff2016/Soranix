@@ -34,6 +34,18 @@ async function jsonRequest(fetcher, url, options = {}) {
   try { for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 4 * 1024 * 1024) throw new Error(); chunks.push(Buffer.from(value)); } const j = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error(); return j; }
   catch { await reader.cancel().catch(() => {}); throw new Error('Eclipse/Tido returned an invalid or oversized response.'); }
 }
+function averageKbps(bytes, duration) {
+  return Number.isFinite(bytes) && bytes > 0 && Number.isFinite(duration) && duration > 0
+    ? Math.round(bytes * 8 / duration / 1000) : 0;
+}
+function reportedKbps(stream) {
+  const explicit = Number(stream.bitrateKbps);
+  if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit);
+  const label = /\b(\d+(?:\.\d+)?)\s*(?:kbps|kbit\/s)\b/i.exec(String(stream.quality || ''));
+  if (label) return Math.round(Number(label[1]));
+  const bps = Number(stream.bitRate ?? stream.bitrate);
+  return Number.isFinite(bps) && bps >= 8000 ? Math.round(bps / 1000) : 0;
+}
 class EclipseBackend {
   constructor({ userData, safeStorage, fetcher = fetch, ffmpeg = process.env.SORANIX_FFMPEG || 'ffmpeg', diagnostic = () => {} }) {
     this.diagnostic = diagnostic;
@@ -167,13 +179,13 @@ class EclipseBackend {
     this.pending.set(key, work);
     try { return await work; } finally { if (this.pending.get(key) === work) this.pending.delete(key); }
   }
-  publicMedia(m) { return { path: '/eclipse-media/' + m.ticket, sampleRate: m.sampleRate || 0, bitDepth: m.bitDepth || 0, codec: m.codec || '', quality: m.quality || this.config.quality, channels: m.channels || 0, duration: m.duration || 0 }; }
+  publicMedia(m) { return { path: '/eclipse-media/' + m.ticket, sampleRate: m.sampleRate || 0, bitDepth: m.bitDepth || 0, codec: m.codec || '', quality: m.quality || this.config.quality, channels: m.channels || 0, duration: m.duration || 0, kbps: m.kbps || 0 }; }
   async prepareOne(id, key, epoch) {
     const s = await this.request('stream/' + encodeURIComponent(id));
     if (s.encrypted) throw new Error('Encrypted Tido audio is not supported. Choose a stereo quality.');
     const source = httpsURL(s.url).href;
     const ticket = crypto.randomBytes(24).toString('hex');
-    const m = { key, ticket, at: Date.now(), source, sampleRate: s.sampleRate, bitDepth: s.bitDepth, codec: s.codec, quality: s.quality };
+    const m = { key, ticket, at: Date.now(), source, sampleRate: s.sampleRate, bitDepth: s.bitDepth, codec: s.codec, quality: s.quality, kbps: reportedKbps(s) };
     // Inspect bytes as well as metadata: some providers omit the DASH flag.
     const c = new AbortController(); this.controllers.add(c);
     const timeout = setTimeout(() => c.abort(), 45000);
@@ -203,6 +215,15 @@ class EclipseBackend {
         m.channels = Number((packed >> 41n) & 7n) + 1;
         m.duration = m.sampleRate ? Number(packed & ((1n << 36n) - 1n)) / m.sampleRate : 0;
         m.bitDepth = Number((packed >> 36n) & 31n) + 1;
+      }
+      if (m.file && !m.duration) m.duration = await this.fileDuration(m.file);
+      // Use the compressed FLAC file's average, never decoded PCM or a FLAC
+      // scratch file produced from lossy AAC. Preserve reported lossy bitrates.
+      if ((m.file && s.codec === 'flac') || (!m.file && header.subarray(0, 4).toString() === 'fLaC')) {
+        const total = m.file ? fs.statSync(m.file).size
+          : r.status === 200 ? Number(r.headers.get('content-length'))
+            : Number(/^bytes \d+-\d+\/(\d+)$/.exec(r.headers.get('content-range') || '')?.[1]);
+        m.kbps = averageKbps(total, m.duration) || m.kbps;
       }
       if (epoch !== this.generation) throw new Error('Eclipse account changed. Try again.');
       // Bound the private cache. Tickets are opaque; the page never sees signed CDN URLs.
@@ -284,6 +305,23 @@ class EclipseBackend {
       });
     });
   }
+  fileDuration(file) {
+    // Remuxed FLAC may have an unknown STREAMINFO sample count. Count packet
+    // timestamps without re-encoding or decoding the audio to estimate its length.
+    return new Promise(resolve => {
+      const binary = this.ffmpeg === 'ffmpeg' && fs.existsSync(this.privateFFmpeg) ? this.privateFFmpeg : this.ffmpeg;
+      const child = spawn(binary, ['-hide_banner', '-v', 'error', '-nostdin', '-i', file, '-map', '0:a:0', '-vn', '-c:a', 'copy', '-progress', 'pipe:1', '-nostats', '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+      this.children.add(child); let output = '';
+      const timer = setTimeout(() => child.kill(), 30000);
+      child.stdout.on('data', data => { output = (output + data.toString()).slice(-8192); });
+      child.once('error', () => { clearTimeout(timer); this.children.delete(child); resolve(0); });
+      child.once('close', code => {
+        clearTimeout(timer); this.children.delete(child);
+        const times = [...output.matchAll(/^out_time_us=(\d+)\r?$/gm)].map(m => Number(m[1]) / 1000000);
+        resolve(code === 0 && times.length ? Math.max(...times) : 0);
+      });
+    });
+  }
   async serve(req, res, rel) {
     const m = this.media.get(rel.slice('eclipse-media/'.length));
     res.setHeader('Cache-Control', 'no-store');
@@ -323,4 +361,4 @@ function parseRange(value, size) {
   const end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
   return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && start < size ? [start, end] : null;
 }
-module.exports = { EclipseBackend, parseRange, addonURL, jsonRequest };
+module.exports = { EclipseBackend, parseRange, addonURL, jsonRequest, averageKbps, reportedKbps };

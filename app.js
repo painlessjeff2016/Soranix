@@ -505,6 +505,7 @@ function renderStatus() {
   const fallbackKhz = AUD.ctx?.sampleRate ? Math.round(AUD.ctx.sampleRate / 1000) : 44;
   const kbps = S.kbps || fallbackKbps, khz = S.khz || fallbackKhz;
   setPx($('#kbps'), on && kbps ? String(Math.round(kbps)) : '');
+  $('#kbps').title = on && kbps ? 'Bitrate: ' + Math.round(kbps) + ' kbps' : 'Bitrate unavailable';
   setPx($('#khz'), on && khz ? String(Math.round(khz)) : '');
   $('#ind-stereo').classList.toggle('on', on);
   if (S.track) {

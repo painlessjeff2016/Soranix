@@ -441,7 +441,8 @@ const ytPlayer = {
     const sid = YT.altOf[st.id] || st.id;
     const item = S.now.find(x => x.id === sid) || QU.items.find(x => x.id === sid) || (YT.queuedItem?.id === sid ? YT.queuedItem : null);
     const big = st.art.reduce((m, a) => (!m || a.size > m.size ? a : m), null);
-    if (st.kbps) S.kbps = st.kbps;
+    if (YT.svc === 'ec') S.kbps = st.kbps || 0;
+    else if (st.kbps) S.kbps = st.kbps;
     if (st.khz) S.khz = st.khz;
     YT.last = {
       paused: !(st.ps === 1 || st.ps === 3), position: st.pos, duration: st.dur || item?.dur || 0,

@@ -51,7 +51,7 @@ canvas{image-rendering:pixelated}
 .marquee span{position:absolute;left:0;top:0;padding-left:2px}
 .lcdbox{top:27px;height:10px;background:#000;color:var(--g);font:7px/9px var(--mono);text-align:right;padding:0 1px;
   border:1px solid #000;box-shadow:1px 1px 0 var(--hi)}
-#kbps{left:110px;width:17px}
+#kbps{left:107px;width:20px}
 #khz{left:149px;width:17px}
 .lbl{top:28px;font:6px/9px var(--font);color:#c8cad8}
 .ind{top:28px;font:bold 6px/9px var(--font);color:#6a6c82}

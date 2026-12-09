@@ -94,6 +94,9 @@ test('renderer maps album metadata, preserves IDs and seeks in milliseconds', as
   const row = vm.runInContext(`ecRow({id:'abc:def',title:'Song',duration:384}, 'track', {title:'Album', artist:'Creed',artworkURL:'https://image.example/a'})`, ctx);
   assert.equal(row.uri, 'eclipse:track:abc:def'); assert.equal(row.dur, 384000); assert.equal(row.artist, 'Creed'); assert.equal(row.album, 'Album');
   vm.runInContext(`EC.id='track'; ecAudio(); EC_LOCAL.seek(61500)`, ctx); assert.equal(vm.runInContext('EC.a.currentTime', ctx), 61.5);
+  vm.runInContext(`EC.meta={name:'Song',artist:'Creed',album:'Album',dur:100000};EC.kbps=1234`, ctx);
+  assert.equal(vm.runInContext('EC_LOCAL.state().kbps', ctx), 1234);
+  vm.runInContext('EC.kbps=0', ctx); assert.equal(vm.runInContext('EC_LOCAL.state().kbps', ctx), 0);
 });
 test('gateway authenticates protected HLS resources without exposing tokens in playlists', async t => {
   const b = fixture(t, async (url, options) => {
@@ -124,8 +127,33 @@ test('a prepared DASH file decodes and a missing segment never enters the cache'
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
   const b = fixture(t, (url, options) => fetch(`http://127.0.0.1:${server.address().port}${new URL(url).pathname}`, options)); b.ffmpeg = ffmpeg;
   b.request = async () => ({ url: 'https://cdn.example/audio.mpd', manifest: 'dash', codec: 'flac' });
-  const good = await b.prepare('good'); assert.ok(good.path.startsWith('/eclipse-media/')); assert.equal(good.sampleRate, 44100);
-  const m = [...b.media.values()][0]; execFileSync(ffmpeg, ['-v', 'error', '-xerror', '-i', m.file, '-f', 'null', '-']);
+  const good = await b.prepare('good'); assert.ok(good.path.startsWith('/eclipse-media/')); assert.equal(good.sampleRate, 44100); assert.ok(Math.abs(good.duration - 4) < 0.01);
+  const m = [...b.media.values()][0]; assert.equal(good.kbps, Math.round(fs.statSync(m.file).size * 8 / good.duration / 1000)); execFileSync(ffmpeg, ['-v', 'error', '-xerror', '-i', m.file, '-f', 'null', '-']);
   assert.equal(b.relays.size, 0);
   missing = true; await assert.rejects(b.prepare('bad'), /preparation failed/); assert.equal(b.media.size, 1); assert.equal(b.pending.size, 0); assert.equal(b.relays.size, 0);
+});
+test('bitrate metadata distinguishes compressed averages from PCM rates and quality labels', () => {
+  const { averageKbps, reportedKbps } = require('../eclipse-backend');
+  assert.equal(averageKbps(1250000, 10), 1000);
+  for (const args of [[0, 10], [100, 0], [NaN, 10], [100, Infinity]]) assert.equal(averageKbps(...args), 0);
+  assert.equal(reportedKbps({ quality: '320kbps AAC' }), 320);
+  assert.equal(reportedKbps({ quality: 'AAC 96 kbit/s' }), 96);
+  assert.equal(reportedKbps({ quality: '24-bit / 96 kHz FLAC' }), 0);
+  assert.equal(reportedKbps({ bitrate: 320000 }), 320);
+});
+function flacHeader() {
+  const header = Buffer.alloc(42); header.write('fLaC'); header[4] = 0x80; header.writeUIntBE(34, 5, 3);
+  header.writeBigUInt64BE((44100n << 44n) | (1n << 41n) | (15n << 36n) | 441000n, 18);
+  return header;
+}
+test('direct FLAC derives bitrate from full Content-Range size, not the probe length', async t => {
+  const b = fixture(t, async () => new Response(flacHeader(), { status: 206, headers: { 'Content-Type': 'audio/flac', 'Content-Range': 'bytes 0-41/1250000', 'Content-Length': '42' } }));
+  b.request = async () => ({ url: 'https://cdn.example/audio.flac', codec: 'flac' });
+  const info = await b.prepare('direct'); assert.equal(info.duration, 10); assert.equal(info.kbps, 1000);
+});
+test('AAC keeps its source bitrate after remuxing to a larger temporary FLAC', async t => {
+  const b = fixture(t, async () => new Response('#EXTM3U\n', { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } }));
+  b.request = async () => ({ url: 'https://cdn.example/audio.m3u8', manifest: 'hls', codec: 'aac', quality: '320kbps AAC' });
+  b.remux = async (_url, file) => { const bytes = Buffer.alloc(1250000); flacHeader().copy(bytes); fs.writeFileSync(file, bytes); };
+  const info = await b.prepare('aac'); assert.equal(info.duration, 10); assert.equal(info.kbps, 320);
 });

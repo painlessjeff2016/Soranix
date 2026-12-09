@@ -12,6 +12,8 @@ Otherwise:
 4. Use Play, Enqueue, the playlist and queue windows, and the timeline as usual.
 5. Choose **Audio quality** in the sidebar to change the next track's quality. The available options come from the addon itself. Encrypted streams are unsupported; choose a stereo option when necessary.
 
+The **kbps** field shows the average compressed-file bitrate for FLAC, or the source bitrate reported by Tido for lossy streams such as AAC. Unknown bitrates are left blank.
+
 **Saved songs and albums are local bookmarks**, not remote Eclipse library synchronization. Album pages have a Save album button. Right-click a song to save it. The existing mixed-playlist feature also accepts Tido tracks.
 
 ## Running from source

@@ -76,7 +76,7 @@ function ecGaplessTrack(entry) {
   if (plan.queue && QU.items[0]?.uri === entry.row.uri) { QU.items.shift(); saveQueue(); renderQueue(); }
   if (plan.index !== undefined) S.plCur = plan.index;
   YT.queuedId = plan.queue ? entry.row.id : null; YT.queuedItem = plan.queue ? entry.row : null;
-  EC.id = entry.row.id; EC.meta = entry.row; EC.sampleRate = entry.info.sampleRate;
+  EC.id = entry.row.id; EC.meta = entry.row; EC.sampleRate = entry.info.sampleRate; EC.kbps = entry.info.kbps || 0; S.kbps = EC.kbps;
   EC.ended = false; YT.st = null; YT.advancing = Date.now();
   if (EC.cue?.row.uri === entry.row.uri) { EC.cue.controller.abort(); EC.cue = null; }
   libStatus('Playing · ' + entry.info.quality + ' · gapless');
@@ -121,7 +121,7 @@ const EC_LOCAL = {
     return { id: EC.id, ps: EC.ended ? 0 : a.paused ? 2 : 1, pos: Math.round(a.currentTime * 1000),
       dur: isFinite(a.duration) && a.duration > 0 ? Math.round(a.duration * 1000) : m.dur,
       title: m.name, artist: m.artist, album: m.album, art: m.imgLarge ? [{ url: m.imgLarge, size: 640 }] : [],
-      signedIn: !!EC.status?.signedIn, khz: EC.sampleRate ? EC.sampleRate / 1000 : 0 };
+      signedIn: !!EC.status?.signedIn, kbps: EC.kbps || 0, khz: EC.sampleRate ? EC.sampleRate / 1000 : 0 };
   },
   async load(id, startMs = 0) {
     const generation = ++EC.loading, a = ecAudio();
@@ -143,7 +143,7 @@ const EC_LOCAL = {
     }
     const info = prepared.info;
     if (generation !== EC.loading || !ecOn()) return;
-    EC.id = id; EC.meta = row; EC.sampleRate = info.sampleRate;
+    EC.id = id; EC.meta = row; EC.sampleRate = info.sampleRate; EC.kbps = info.kbps || 0; S.kbps = EC.kbps;
     if (prepared.buffer) {
       const gap = ecGaplessAudio(); gap.volume = S.vol / 100;
       await gap.load({ ...prepared, row, offset: startMs / 1000, plan: YT.queuedId === id ? { queue: true } : {} });
